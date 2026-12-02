@@ -1,0 +1,9 @@
+{
+  "name": "외근·출장 관리",
+  "short_name": "외근관리",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#dff1f7",
+  "theme_color": "#06222e",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

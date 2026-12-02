@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>외근·출장 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 현장 직원이 30초 안에 끝내는 업무 도구, 관리자는 신문 그래픽 데스크처럼 한눈에
+   IDEA: 외근 일지 수첩 — 하루가 시간순 타임라인으로 쌓이고 저녁에 한 장 보고서로 접힌다
+   PICTURE: 상단 상태 배너(사무실/외근/출장)와 오늘 방문 타임라인이 첫 화면의 주인공
+   COLOUR and TYPE: ice #dff1f7 바탕, ink #06222e, hot pink #ff2e7e 한 점; Space Grotesk 숫자 + Noto Sans KR
+   LAYOUT: 상단 모드 전환(현장/관리), 현장은 한 열 모바일, 관리는 카드 그리드와 표 */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f3f8);--card:light-dark(#ffffff,#0c3242);--line:light-dark(#b9d9e4,#1d4a5c);--mute:light-dark(#4b6b78,#9cc0cd);--hot:#ff2e7e;--ok:light-dark(#0b7a55,#4fd1a1);--warn:light-dark(#b45309,#fbbf24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px max(4vw,14px);border-bottom:1px solid var(--line)}
+header h1{font:700 22px/1.1 "Noto Sans KR",sans-serif;margin:0}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;color:var(--ink);font:500 15px "Noto Sans KR";padding:9px 16px;border-radius:9px;min-height:40px;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
+main{max-width:1240px;margin:0 auto;padding:18px max(4vw,14px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font:700 19px/1.2 "Noto Sans KR";margin:0 0 12px}h3{font:700 16px "Noto Sans KR";margin:0 0 8px}
+.mute{color:var(--mute);font-size:14px}
+button.btn{font:500 16px "Noto Sans KR";min-height:46px;padding:10px 16px;border-radius:12px;border:1px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button.hot{background:var(--hot);border-color:var(--hot);color:#fff}
+button.sm{min-height:36px;padding:6px 12px;font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{font:16px "Noto Sans KR";width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+textarea{min-height:76px;resize:vertical}
+label{display:block;font-size:14px;font-weight:500;margin:10px 0 4px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row>*{flex:1 1 140px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.banner{border-radius:16px;padding:20px;color:#fff;background:#06222e;position:relative;overflow:hidden}
+.banner.out{background:var(--hot)}.banner.trip{background:#0d7680}
+.banner .st{font:700 clamp(30px,8vw,46px)/1.05 "Noto Sans KR"}
+.banner .sub{opacity:.85;margin-top:6px}
+.banner .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.banner .acts button{background:#fff;color:#06222e;border-color:#fff}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:13px;margin:2px 4px 2px 0;background:var(--bg)}
+.chip.tag{border-color:var(--hot);color:var(--hot);font-weight:500}
+.pick{cursor:pointer;min-height:36px;font-size:14px}.pick.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tl{list-style:none;margin:0;padding:0;border-left:2px solid var(--line);margin-left:8px}
+.tl li{position:relative;padding:0 0 14px 18px}
+.tl li::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--ink)}
+.tl li.open::before{background:var(--hot)}
+.tl .t{font:700 15px "Space Grotesk"}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.kpi div{background:var(--bg);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font:700 26px/1.1 "Space Grotesk"}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:4px}
+.tabs button{flex:none}
+.photos{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.photos img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;background:var(--bg)}td.r,th.r{text-align:right}
+.scroll{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:500;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.dlg{position:fixed;inset:0;background:rgba(6,34,46,.55);display:none;align-items:flex-end;justify-content:center;z-index:8}
+.dlg.on{display:flex}.dlg .card{width:min(560px,100%);max-height:90vh;overflow:auto;margin:0;border-radius:18px 18px 0 0}
+@media(min-width:700px){.dlg{align-items:center}.dlg .card{border-radius:18px}}
+.stat{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.empty{padding:24px;text-align:center;color:var(--mute)}
+.note{background:light-dark(#fff4f8,#3a1424);border:1px solid var(--hot);border-radius:12px;padding:12px;font-size:14px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.cal .wh{text-align:center;font-size:13px;font-weight:700;color:var(--mute);padding:4px 0}
+.cal .wh.sun,.cd.sun .dn,.cd.sun .hol{color:var(--hot)}.cal .wh.sat,.cd.sat .dn{color:light-dark(#2563eb,#7fb2ff)}
+.cd{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;min-height:104px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;overflow:hidden;font-size:12px;line-height:1.35}
+.cd:hover{border-color:var(--ink)}.cd:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
+.cd .dh{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.cd .dn{font:700 15px "Space Grotesk",sans-serif}
+.cd .cnt{background:var(--ink);color:var(--bg);border-radius:99px;padding:0 7px;font-size:11px;font-weight:700}
+.cd .hol{font-size:11px;font-weight:500}
+.cd.td{border:2px solid var(--ink)}.cd.sel{background:var(--bg);box-shadow:inset 0 0 0 2px var(--hot)}
+.cd .lv{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--c) 16%,transparent);border-left:3px solid var(--c)}
+.cd .lv i{font-style:normal;color:var(--mute)}.cd .lv.w{background:var(--c);color:#fff}.cd .lv.w i{color:#fff;opacity:.85}.cd .more{color:var(--mute);font-size:11px;padding-left:4px}
+.cd .dots{display:none;gap:3px;flex-wrap:wrap;margin-top:auto}.cd .dots i{width:7px;height:7px;border-radius:50%}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin:6px 0}
+.lg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:5px;vertical-align:-1px}
+@media(max-width:600px){.cd{min-height:60px;padding:4px}.cd .ev,.cd .hol{display:none}.cd .dots{display:flex}.cd .dn{font-size:14px}.cd .cnt{display:none}.note .chip{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#06222e">
+<script src="config.js"></script>
+<script src="backend.js"></script>
+</head>
+<body>
+<header>
+  <h1>외근·출장 관리</h1>
+  <div class="seg" role="tablist"><button id="mField" class="on">현장</button><button id="mAdmin">관리자</button></div>
+</header>
+<main>
+  <div id="loading" class="empty">불러오는 중…</div>
+  <section id="field" hidden></section>
+  <section id="admin" hidden></section>
+</main>
+<div class="dlg" id="dlg"><div class="card" id="dlgBody"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hm=t=>{if(!t)return '';const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const won=n=>Math.round(n||0).toLocaleString('ko-KR');
+const today=()=>ymd(new Date());
+const man=n=>n>=10000?(n/10000).toFixed(1)+'억':won(n)+'만';
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)};
+const KINDS=['매장','공장/부자재','거래처'];
+const TAGS=['단가인상','납기지연','긴급재고','품질클레임'];
+const EXP=['주차','식대','교통','통행료','숙박','기타'];
+const stl=s=>s==='외근'||s==='출장'?'외근·출장':s;
+const ST={'사무실':'#4b6b78','외근':'#ff2e7e','출장':'#ff2e7e','퇴근':'#9aa','휴무':'#b45309'};
+const LT=['연차','오전 반차','오후 반차','휴무','대체휴무','교육·행사','기타'];
+const km=(a,b)=>{if(!a||!b||a.lat==null||b.lat==null)return 0;const R=6371,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dg=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+
+let db=null,user=null,assets=null,downloads=null,uid=null,isAdmin=false,canWrite=true;
+let staff=[],vpay={},leaves=[],lmon=today().slice(0,7);let places=[],members={},visits=[],reports=[],settings={fuelRate:250,roadFactor:1.3,home:''};
+let names={},mode='field',ftab='home',atab='board',draft=null;
+let filt={from:ymd(new Date(Date.now()-6864e5)),to:today(),who:'',kind:'',q:'',tag:''};
+
+async function loadNames(ids){ids=ids.filter(i=>i&&!(i in names));if(!ids.length||!user)return;try{const p=await user.profiles(ids);for(const i of ids)names[i]=p?.[i]?.name||'직원'}catch(e){for(const i of ids)names[i]='직원'}}
+const sOf=id=>staff.find(x=>x.id===id);
+const nm=i=>{const sd=sOf(members[i]?.sid);if(sd)return sd.name+(i===uid?'(나)':'');return i===uid?'나':(names[i]||'직원')};
+const lname=l=>l.sid?(sOf(l.sid)?.name||'직원'):nm(l.uid);
+const uidOfSid=sid=>Object.keys(members).find(i=>members[i].sid===sid);
+
+$('#mField').onclick=()=>{mode='field';$('#mField').classList.add('on');$('#mAdmin').classList.remove('on');render()};
+$('#mAdmin').onclick=()=>{mode='admin';$('#mAdmin').classList.add('on');$('#mField').classList.remove('on');render()};
+
+function placeOf(id){return places.find(p=>p.id===id)}
+function myVisits(d){return visits.filter(v=>v.uid===uid&&v.date===(d||today())).sort((a,b)=>a.inAt-b.inAt)}
+function dayKm(list){let s=0;const h=placeOf(settings.home);let prev=h;for(const v of list){const p=placeOf(v.placeId);if(p){s+=km(prev,p);prev=p}}if(h&&prev&&prev!==h)s+=km(prev,h);return s*(settings.roadFactor||1.3)}
+function me(){return members[uid]||{status:'사무실'}}
+
+async function setMe(patch){if(!uid)return;const ref=db.doc('members/'+uid);const cur=members[uid];try{if(cur)await ref.update({...patch,statusAt:Date.now()});else await ref.set({dept:'',status:'사무실',...patch,statusAt:Date.now()})}catch(e){fail(e)}}
+function fail(e){console.error(e);if(e?.code==='invalid_argument'){canWrite=false;toast('저장 권한이 없습니다. 관리자에게 접근 승인을 요청하세요')}else if(e?.code==='quota_exceeded')toast('저장 공간이 가득 찼습니다');else toast('저장하지 못했습니다. 잠시 후 다시 시도하세요')}
+
+/* ---------- 현장 ---------- */
+function renderField(){
+  const m=me(),list=myVisits(),open=list.find(v=>!v.outAt);
+  const cls=m.status==='외근'||m.status==='출장'?'out':'';
+  const k=dayKm(list),rep=reports.find(r=>r.id===uid+'_'+today());
+  let h=`<div class="banner ${cls}"><div class="sub">${esc(nm(uid))}${m.dept?' · '+esc(m.dept):''} · ${esc(today())}</div>
+  ${offOn(today(),uid).length?`<div class="sub">오늘 ${esc(offOn(today(),uid)[0].type)} 등록됨</div>`:''}<div class="st">${esc(stl(m.status||'사무실'))}${open?' · '+esc(open.placeName):''}</div>
+  <div class="sub num">${open?'도착 '+hm(open.inAt)+' · ':''}방문 ${list.length}건 · 이동 약 ${k.toFixed(1)}km</div>
+  <div class="acts">${m.status==='외근'||m.status==='출장'?
+   `${open?`<button class="btn" data-a="leave">${esc(open.placeName)} 떠남</button>`:`<button class="btn" data-a="arrive">방문지 도착</button>`}<button class="btn" data-a="back">사무실 복귀</button>`:
+   `<button class="btn" data-a="go">외근·출장 시작</button>`}</div></div>`;
+  h+=`<div class="tabs" style="margin-top:14px">${[['home','오늘 타임라인'],['rec','현장 기록'],['rep','일일 보고·경비'],['off','휴무'],['me','내 정보']].map(([k,l])=>`<button class="btn sm ${ftab===k?'pri':''}" data-ft="${k}">${l}</button>`).join('')}</div>`;
+  if(ftab==='home'){
+    h+=`<div class="card"><h2>오늘 방문</h2>${list.length?`<ul class="tl">${list.map(v=>`<li class="${v.outAt?'':'open'}"><div class="t num">${hm(v.inAt)}–${v.outAt?hm(v.outAt):'체류중'} <span class="mute">${v.outAt?Math.round((v.outAt-v.inAt)/6e4)+'분':''}</span></div><div><b>${esc(v.placeName)}</b> <span class="chip">${esc(v.kind)}</span>${(v.tags||[]).map(t=>`<span class="chip tag">${esc(t)}</span>`).join('')}</div>${v.memo?`<div class="mute">${esc(v.memo)}</div>`:''}<button class="btn sm" data-edit="${esc(v.id)}" style="margin-top:6px">기록 ${v.memo||v.tags?.length?'수정':'남기기'}</button></li>`).join('')}</ul>`:`<div class="empty">아직 방문 기록이 없습니다. 위에서 <b>외근 시작</b> → <b>방문지 도착</b>을 누르세요.</div>`}</div>`;
+    const past=visits.filter(v=>open&&v.placeId===open.placeId&&v.id!==open.id).sort((a,b)=>b.inAt-a.inAt).slice(0,3);
+    if(open&&!open.arrivePhoto)h+=`<div class="card note"><b>도착 인증 사진</b> — 간판이나 매장 입구를 찍어 올리면 관리자 화면에 '사진 인증'으로 표시됩니다.${assets?`<input id="aph" type="file" accept="image/*" capture="environment" style="margin-top:8px">`:''}</div>`;
+    if(open)h+=`<div class="card"><h3>${esc(open.placeName)} 지난 방문 메모</h3>${past.length?past.map(v=>`<div style="margin-bottom:8px"><span class="mute num">${esc(v.date)} · ${esc(nm(v.uid))}</span><br>${esc(v.memo||'메모 없음')}${(v.tags||[]).map(t=>` <span class="chip tag">${esc(t)}</span>`).join('')}</div>`).join(''):'<div class="mute">이전 기록 없음</div>'}</div>`;
+  }
+  if(ftab==='rec'){
+    const target=open||list[list.length-1];
+    h+=target?recForm(target):`<div class="card empty">기록할 방문이 없습니다. 먼저 방문지 도착을 누르세요.</div>`;
+  }
+  if(ftab==='rep')h+=repView(list,k,rep);
+  if(ftab==='off')h+=offView(false);
+  if(ftab==='me')h+=`<div class="card"><h2>내 정보</h2><label for="dept">부서</label><select id="dept">${[...new Set(['',...staff.map(x=>x.team),'국내영업','해외영업','MD','생산/품질','R&D','자재','경영지원','임원'])].map(d=>`<option ${m.dept===d?'selected':''}>${esc(d)}</option>`).join('')}</select><label for="msid">인원현황에서 내 이름 선택</label><select id="msid"><option value="">선택 안 함 (계정 이름 사용)</option>${staff.map(x=>`<option value="${esc(x.id)}" ${m.sid===x.id?'selected':''}>${esc(x.team)} · ${esc(x.name)} ${esc(x.rank)}</option>`).join('')}</select><p class="mute">선택하면 현황판과 휴무 일정에 인원현황의 이름·소속으로 표시됩니다.</p><div class="note">위치 정보는 수집하지 않습니다. 방문지는 직접 선택하며, 이동거리는 등록된 거점 좌표 간 거리로 추정합니다.</div></div>`;
+  $('#field').innerHTML=h;
+}
+function recForm(v){
+  draft=draft&&draft.id===v.id?draft:{...v,check:{...(v.check||{})},tags:[...(v.tags||[])],photos:[...(v.photos||[])],todo:{...(v.todo||{})}};
+  const c=draft.check,f=(id,l,ph='')=>`<label for="${id}">${l}</label><input id="${id}" data-ck="${id}" value="${esc(c[id]||'')}" placeholder="${esc(ph)}">`;
+  const pk=(id,l,opts)=>`<label>${l}</label><div>${opts.map(o=>`<button class="btn chip pick ${c[id]===o?'on':''}" data-pk="${id}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+  let t='';
+  if(v.kind==='매장')t=pk('display','진열 상태',['양호','보통','불량'])+pk('top','자사 주력품(라멜렉스 PDRN 크림 등) 진열',['전면 진열','있음','없음'])+f('soldout','품절·재고부족 품목','예: 라멜렉스 PDRN 크림')+pk('pop','POP·프로모션 반응',['좋음','보통','나쁨'])+pk('assign','영수증 담당자 배정 확인',['정상','미배정 있음'])+f('staff','직원·큐레이터 특이사항');
+  else if(v.kind==='공장/부자재')t=pk('prod','생산·납기',['정상','지연 우려','지연'])+f('item','품목명')+f('price','단가·원가 변동','예: 용기 단가 +30원')+f('sample','샘플·인쇄 사양 이슈');
+  else t=pk('req','요청사항',['견적서','샘플 발송','선적·조건','단가 협의','없음'])+f('pay','결제·미수·선수금 메모','예: 11월분 입금 예정일')+f('ship','출고·선적 예정','예: 12/9 TJX 출고')+`<div class="row"><div><label for="tdw">후속 조치</label><input id="tdw" data-td="what" value="${esc(draft.todo.what||'')}"></div><div><label for="tdb">담당</label><input id="tdb" data-td="who" value="${esc(draft.todo.who||'')}"></div><div><label for="tdd">기한</label><input id="tdd" type="date" data-td="due" value="${esc(draft.todo.due||'')}"></div></div>`;
+  const vp=placeOf(v.placeId);
+  return `<div class="card"><h2>${esc(v.placeName)} <span class="chip">${esc(v.kind)}</span></h2>${vp?.items?`<div class="mute">주요 거래 품목: ${esc(vp.items)}</div>`:''}${isAdmin&&vpay[v.placeId]?`<div class="mute num">${esc(vpay[v.placeId].label)} 결재(청구) ${won(vpay[v.placeId].amount)}원</div>`:''}<div class="mute num">${esc(v.date)} ${hm(v.inAt)}${v.outAt?'–'+hm(v.outAt):''}</div>${t}
+  <label for="memo">메모</label><textarea id="memo" placeholder="핵심만 짧게">${esc(draft.memo||'')}</textarea>
+  <label>이슈 태그 (선택 시 관리자 현황판에 바로 표시)</label><div>${TAGS.map(g=>`<button class="btn chip pick ${draft.tags.includes(g)?'on':''}" data-tg="${esc(g)}">${esc(g)}</button>`).join('')}</div>
+  <label for="ph">현장 사진</label>${assets?`<input id="ph" type="file" accept="image/*" multiple>`:'<div class="mute">사진 첨부는 이 화면에서 사용할 수 없습니다</div>'}
+  <div class="photos">${draft.photos.map(p=>`<img alt="현장 사진" data-blob="${esc(p)}">`).join('')}</div>
+  <div class="row" style="margin-top:14px"><button class="btn pri" data-a="saveRec" ${canWrite?'':'disabled'}>저장</button></div></div>`;
+}
+function offOn(d,i){const sid=i&&members[i]?.sid;return leaves.filter(l=>l.from<=d&&l.to>=d&&(!i||(l.sid?l.sid===sid:l.uid===i)))}
+function offSid(d,sid){const u=uidOfSid(sid);return leaves.filter(l=>l.from<=d&&l.to>=d&&(l.sid===sid||(u&&!l.sid&&l.uid===u)))}
+function addDays(d,n){const x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return ymd(x)}
+const WD=['일','월','화','수','목','금','토'];
+function offView(admin){
+  const [y,m]=lmon.split('-').map(Number),days=new Date(y,m,0).getDate(),td=today();
+  const rows=[];for(let i=1;i<=days;i++){const d=lmon+'-'+pad(i),ls=offOn(d);if(ls.length)rows.push([d,ls])}
+  const mySid=members[uid]?.sid;const mine=leaves.filter(l=>(l.sid?l.sid===mySid:l.uid===uid)&&l.to>=td).sort((a,b)=>a.from.localeCompare(b.from));
+  const todayOff=offOn(td);
+  let h=`<div class="card"><h2>오늘 휴무 <span class="num">${todayOff.length}</span>명</h2>${todayOff.length?todayOff.map(l=>`<span class="chip">${esc(lname(l))} · ${esc(l.type)}</span>`).join(''):'<span class="mute">오늘 휴무자가 없습니다</span>'}</div>`;
+  h+=`<div class="card"><h2>휴무 등록</h2><div class="row"><div><label for="lf">시작일</label><input type="date" id="lf" value="${lsel||td}"></div><div><label for="lt">종료일</label><input type="date" id="lt" value="${lsel||td}"></div><div><label for="ly">종류</label><select id="ly">${LT.map(t=>`<option>${t}</option>`).join('')}</select></div></div>
+  ${admin&&isAdmin?`<label for="lw">대상 직원 (관리자 대리 등록)</label><select id="lw">${staff.length?staff.map(x=>`<option value="${esc(x.id)}">${esc(x.team)} · ${esc(x.name)} ${esc(x.rank)}</option>`).join(''):Object.keys(members).map(i=>`<option value="u:${esc(i)}">${esc(nm(i))}</option>`).join('')}</select>`:''}
+  <label for="ln">메모 (선택, 전 직원에게 보입니다)</label><input id="ln" placeholder="예: 대체근무 김OO">
+  <button class="btn pri" data-a="addOff" style="margin-top:10px" ${canWrite?'':'disabled'}>등록</button>
+  ${!admin&&mine.length?`<h3 style="margin-top:16px">내 예정 휴무</h3>${mine.map(l=>`<div style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="num">${esc(l.from)}${l.to!==l.from?' ~ '+esc(l.to):''}</span> <span class="chip">${esc(l.type)}</span> ${esc(l.note||'')} <button class="btn sm" data-dl="${esc(l.id)}">취소</button></div>`).join('')}`:''}</div>`;
+  if(lview==='cal')h+=calView(admin,y,m,days,td,mySid);else h+=`<div class="card">${lhead(y,m)}
+  ${rows.length?rows.map(([d,ls])=>{const w=new Date(d+'T00:00:00').getDay();return `<div style="display:grid;grid-template-columns:76px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);${d===td?'background:var(--bg);':''}"><div class="num" style="font-weight:700;color:${w===0?'var(--hot)':'inherit'}">${+d.slice(8)}일 (${WD[w]})</div><div>${ls.map(l=>`<span class="chip">${esc(lname(l))}${l.sid?' · '+esc(sOf(l.sid)?.team||''):members[l.uid]?.dept?' · '+esc(members[l.uid].dept):''} · ${esc(l.type)}${l.note?' · '+esc(l.note):''}${(admin&&isAdmin)||l.uid===uid||(mySid&&l.sid===mySid)?` <button class="btn sm" data-dl="${esc(l.id)}" style="min-height:24px;padding:0 6px;border:0">×</button>`:''}</span>`).join('')}</div></div>`}).join(''):'<div class="empty">이 달에 등록된 휴무가 없습니다.</div>'}</div>`;
+  return h;
+}
+const LC={'연차':'#ff2e7e','오전 반차':'#e07a10','오후 반차':'#e07a10','휴무':'#5b7d8a','대체휴무':'#0d7680','교육·행사':'#0b8a5f','기타':'#94a3b8'};
+const WK={'외근·출장':'#2563eb'};
+function workOn(d){const g={};for(const v of visits){if(v.date!==d)continue;(g[v.uid]=g[v.uid]||{uid:v.uid,st:'외근·출장',vs:[]}).vs.push(v)}
+  if(d===today())for(const i in members){const s=members[i].status;if(s==='외근'||s==='출장')g[i]=g[i]||{uid:i,st:'외근·출장',vs:[]}}
+  return Object.values(g).map(x=>(x.vs.sort((a,b)=>a.inAt-b.inAt),x))}
+const pKey=i=>members[i]?.sid||'u:'+i;
+const HOL={'2026-01-01':'신정','2026-02-16':'설날','2026-02-17':'설날','2026-02-18':'설날','2026-03-01':'삼일절','2026-03-02':'대체공휴일','2026-05-05':'어린이날','2026-05-24':'부처님오신날','2026-05-25':'대체공휴일','2026-06-03':'지방선거','2026-06-06':'현충일','2026-08-15':'광복절','2026-08-17':'대체공휴일','2026-09-24':'추석','2026-09-25':'추석','2026-09-26':'추석','2026-10-03':'개천절','2026-10-05':'대체공휴일','2026-10-09':'한글날','2026-12-25':'성탄절','2027-01-01':'신정','2027-02-06':'설날','2027-02-07':'설날','2027-02-08':'설날','2027-02-09':'대체공휴일','2027-03-01':'삼일절','2027-05-05':'어린이날','2027-05-13':'부처님오신날','2027-06-06':'현충일','2027-08-15':'광복절','2027-08-16':'대체공휴일','2027-09-14':'추석','2027-09-15':'추석','2027-09-16':'추석','2027-10-03':'개천절','2027-10-04':'대체공휴일','2027-10-09':'한글날','2027-10-11':'대체공휴일','2027-12-25':'성탄절','2027-12-27':'대체공휴일'};
+let lview='cal',lsel='',curSt='';
+const lhead=(y,m)=>`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px"><h2 style="margin:0;white-space:nowrap">${y}년 ${m}월 휴무·외근</h2><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><div class="seg"><button class="${lview==='cal'?'on':''}" data-lv="cal">달력</button><button class="${lview==='list'?'on':''}" data-lv="list">목록</button></div><button class="btn sm" data-lm="-1" aria-label="이전 달">이전</button><button class="btn sm" data-lm="0">이번 달</button><button class="btn sm" data-lm="1" aria-label="다음 달">다음</button></div></div>`;
+function lchip(l,admin,mySid){return `<span class="chip" style="border-color:${LC[l.type]||'var(--line)'}">${esc(lname(l))}${l.sid?' · '+esc(sOf(l.sid)?.team||''):members[l.uid]?.dept?' · '+esc(members[l.uid].dept):''} · <b style="color:${LC[l.type]||'inherit'}">${esc(l.type)}</b>${l.from!==l.to?` <span class="mute num">${esc(l.from.slice(5))}~${esc(l.to.slice(5))}</span>`:''}${l.note?' · '+esc(l.note):''}${(admin&&isAdmin)||l.uid===uid||(mySid&&l.sid===mySid)?` <button class="btn sm" data-dl="${esc(l.id)}" style="min-height:24px;padding:0 6px;border:0" aria-label="휴무 취소">×</button>`:''}</span>`}
+function isWork(d){const w=new Date(d+'T00:00:00').getDay();return w>0&&w<6&&!HOL[d]}
+function calView(admin,y,m,days,td,mySid){
+  const first=new Date(y,m-1,1).getDay(),ms=lmon+'-01',me_=lmon+'-'+pad(days);
+  let c=WD.map((w,i)=>`<div class="wh ${i===0?'sun':i===6?'sat':''}">${w}</div>`).join('');
+  for(let i=0;i<first;i++)c+='<div></div>';
+  for(let i=1;i<=days;i++){const d=lmon+'-'+pad(i),w=(first+i-1)%7,ls=offOn(d),ws=workOn(d),hol=HOL[d];
+    const it=[...ls.map(l=>({n:lname(l),t:l.type,c:LC[l.type]||'#888',w:0})),...ws.map(x=>({n:nm(x.uid),t:x.st,c:WK[x.st],w:1}))];
+    c+=`<button class="cd${d===td?' td':''}${d===lsel?' sel':''}${w===0||hol?' sun':w===6?' sat':''}" data-cd="${d}" aria-label="${m}월 ${i}일${hol?' '+hol:''}, 휴무 ${ls.length}명, 외근·출장 ${ws.length}명"><span class="dh"><span class="dn num">${i}</span>${it.length?`<span class="cnt num">${it.length}</span>`:''}</span>${hol?`<span class="hol">${esc(hol)}</span>`:''}<span class="ev">${it.slice(0,4).map(x=>`<span class="lv${x.w?' w':''}" style="--c:${x.c}">${esc(x.n)} <i>${esc(x.t)}</i></span>`).join('')}${it.length>4?`<span class="more">외 ${it.length-4}명</span>`:''}</span><span class="dots">${it.slice(0,6).map(x=>`<i style="background:${x.c}"></i>`).join('')}</span></button>`}
+  const sum={},per={};
+  for(const l of leaves){if(l.to<ms||l.from>me_)continue;let n=0;for(let d=l.from<ms?ms:l.from,e=l.to>me_?me_:l.to;d<=e;d=addDays(d,1))if(isWork(d))n++;if(!n)continue;
+    const v=l.type.includes('반차')?n*.5:n,k=l.sid||'u:'+l.uid;sum[l.type]=(sum[l.type]||0)+v;
+    per[k]=per[k]||{name:lname(l),team:l.sid?(sOf(l.sid)?.team||''):(members[l.uid]?.dept||''),t:{},tot:0};per[k].t[l.type]=(per[k].t[l.type]||0)+v;per[k].tot+=v}
+  const wd={};for(let i=1;i<=days;i++){const d=lmon+'-'+pad(i);for(const x of workOn(d)){const k=pKey(x.uid);
+    per[k]=per[k]||{name:nm(x.uid),team:members[x.uid]?.dept||'',t:{},tot:0};per[k][x.st]=(per[k][x.st]||0)+1;wd[x.st]=(wd[x.st]||0)+1}}
+  const pl=Object.values(per).sort((a,b)=>(b.tot+(b['외근·출장']||0))-(a.tot+(a['외근·출장']||0))),f=n=>String(+n.toFixed(1));
+  const selL=lsel&&lsel.startsWith(lmon)?offOn(lsel):null,selW=selL?workOn(lsel):[];
+  const wchip=x=>{const vs=x.vs,a=vs[0],z=vs[vs.length-1];return `<span class="chip" style="border-color:${WK[x.st]}">${esc(nm(x.uid))}${members[x.uid]?.dept?' · '+esc(members[x.uid].dept):''} · <b style="color:${WK[x.st]}">${x.st}</b>${vs.length?' · '+vs.map(v=>esc(v.placeName)).join(' → ')+` <span class="mute num">${hm(a.inAt)}–${z.outAt?hm(z.outAt):'진행중'}</span>`:' · 방문 기록 전'}</span>`};
+  return `<div class="card">${lhead(y,m)}<div class="lg">${LT.map(t=>`<span style="--c:${LC[t]}">${t}</span>`).join('')}${Object.entries(WK).map(([t,c])=>`<span style="--c:${c}"><b>${t}</b></span>`).join('')}</div><div class="cal">${c}</div>
+  ${selL?`<div class="note" style="margin-top:12px"><b>${+lsel.slice(5,7)}월 ${+lsel.slice(8)}일 (${WD[new Date(lsel+'T00:00:00').getDay()]})</b>${HOL[lsel]?' · '+esc(HOL[lsel]):''}
+    <div style="margin-top:8px">휴무 <b class="num">${selL.length}</b>명</div><div>${selL.length?selL.map(l=>lchip(l,admin,mySid)).join(''):'<span class="mute">없음</span>'}</div>
+    <div style="margin-top:8px">외근·출장 <b class="num">${selW.length}</b>명</div><div>${selW.length?selW.map(wchip).join(''):'<span class="mute">없음</span>'}</div>
+    <div class="mute" style="margin-top:6px">위 휴무 등록 날짜가 이 날로 맞춰졌습니다.</div></div>`:'<p class="mute" style="margin:10px 0 0">날짜를 누르면 그날 휴무자와 외근·출장자의 상세가 보이고, 휴무 등록 날짜가 그 날로 맞춰집니다.</p>'}</div>
+  <div class="card"><h2>${m}월 휴무·외근 집계</h2><p class="mute" style="margin-top:-6px">휴무는 주말·공휴일을 뺀 근무일 기준이며 반차는 0.5일로 셉니다. 외근·출장은 방문 기록이 있는 날 수입니다.</p>
+  ${pl.length?`<div style="margin-bottom:10px">${Object.entries(sum).map(([t,v])=>`<span class="chip" style="border-color:${LC[t]||'var(--line)'}">${esc(t)} <b class="num">${f(v)}</b>일</span>`).join('')}${Object.entries(wd).map(([t,v])=>`<span class="chip" style="border-color:${WK[t]}">${t} <b class="num">${v}</b>인·일</span>`).join('')}</div><div class="scroll"><table class="stack"><thead><tr><th>이름</th><th>소속</th><th>휴무 내역</th><th class="r">휴무(일)</th><th class="r">외근·출장(일)</th></tr></thead><tbody>${pl.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.team)}</td><td>${Object.entries(p.t).map(([t,v])=>esc(t)+' '+f(v)).join(' · ')}</td><td class="r num">${p.tot?f(p.tot):''}</td><td class="r num">${p['외근·출장']||''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="mute">이 달에 휴무·외근 기록이 없습니다.</div>'}</div>`;
+}
+function repView(list,k,rep){
+  const fuel=k*(settings.fuelRate||0),ex=rep?.expenses||[],exSum=ex.reduce((s,e)=>s+(+e.amt||0),0);
+  const tags=[...new Set(list.flatMap(v=>v.tags||[]))],todos=list.filter(v=>v.todo?.what);
+  const sum=list.map(v=>`${hm(v.inAt)} ${v.placeName}(${v.kind}) ${v.outAt?Math.round((v.outAt-v.inAt)/6e4)+'분':''}${v.memo?' - '+v.memo:''}`).join('\n');
+  const stTxt=rep?.status==='승인'?'승인됨':rep?.status==='반려'?'반려됨':rep?.status==='제출'?'제출됨(검토 대기)':'미제출';
+  return `<div class="card"><h2>오늘 일일 보고 <span class="chip">${stTxt}</span></h2>
+  <div class="kpi"><div><span class="mute">방문</span><b>${list.length}</b></div><div><span class="mute">체류</span><b>${list.reduce((s,v)=>s+(v.outAt?Math.round((v.outAt-v.inAt)/6e4):0),0)}분</b></div><div><span class="mute">이동(추정)</span><b>${k.toFixed(1)}km</b></div><div><span class="mute">유류비 초안</span><b>${won(fuel)}</b></div></div>
+  ${tags.length?`<p>${tags.map(t=>`<span class="chip tag">${esc(t)}</span>`).join('')}</p>`:''}
+  <label for="sumtxt">요약 (자동 생성, 수정 가능)</label><textarea id="sumtxt" style="min-height:120px">${esc(rep?.summary??sum)}</textarea>
+  ${todos.length?`<h3 style="margin-top:12px">후속 조치</h3>${todos.map(v=>`<div>· ${esc(v.todo.what)} <span class="mute">${esc(v.todo.who||'')} ${esc(v.todo.due||'')}</span></div>`).join('')}`:''}
+  ${rep?.comment?`<div class="note" style="margin-top:12px">관리자 의견: ${esc(rep.comment)}</div>`:''}</div>
+  <div class="card"><h2>경비</h2>${ex.length?`<table><thead><tr><th>항목</th><th class="r">금액</th><th>영수증</th><th></th></tr></thead><tbody>${ex.map((e,i)=>`<tr><td>${esc(e.type)}</td><td class="r num">${won(e.amt)}</td><td>${e.receipt?`<img alt="영수증" data-blob="${esc(e.receipt)}" style="width:44px;height:44px;object-fit:cover;border-radius:6px">`:'-'}</td><td><button class="btn sm" data-delx="${i}" ${rep?.status==='승인'?'disabled':''}>삭제</button></td></tr>`).join('')}</tbody></table>`:'<div class="mute">등록된 경비 없음</div>'}
+  <div class="row" style="margin-top:10px"><select id="xt">${EXP.map(e=>`<option>${e}</option>`).join('')}</select><input id="xa" type="number" inputmode="numeric" placeholder="금액(원)">${assets?'<input id="xr" type="file" accept="image/*">':''}</div>
+  <button class="btn" data-a="addx" style="margin-top:8px" ${rep?.status==='승인'?'disabled':''}>경비 추가</button>
+  <p class="num"><b>합계 ${won(fuel+exSum)}원</b> <span class="mute">(유류비 ${won(fuel)} + 경비 ${won(exSum)})</span></p>
+  <button class="btn hot" data-a="submit" ${rep?.status==='승인'||!canWrite?'disabled':''}>${rep?.status==='제출'?'다시 제출':'보고·경비 제출'}</button></div>`;
+}
+async function repSave(patch){const id=uid+'_'+today(),ref=db.doc('reports/'+id),cur=reports.find(r=>r.id===id);
+  try{if(cur)await ref.update(patch);else await ref.set({uid,date:today(),status:'작성중',expenses:[],...patch})}catch(e){fail(e)}}
+
+/* ---------- 관리자 ---------- */
+function renderAdmin(){
+  let h=`<div class="tabs">${[['board','실시간 현황판'],['hist','방문 이력 검색'],['appr','보고·경비 승인함'],['staff','인원현황'],['off','휴무 현황'],['place','거점 관리']].map(([k,l])=>`<button class="btn sm ${atab===k?'pri':''}" data-at="${k}">${l}</button>`).join('')}</div>`;
+  if(!isAdmin&&atab!=='board'&&atab!=='hist')h+=`<div class="note">승인과 거점 관리는 편집자(Editor) 이상만 할 수 있습니다. 조회만 가능합니다.</div>`;
+  if(atab==='board'){
+    const td=visits.filter(v=>v.date===today()),ids=Object.keys(members);
+    const cnt=s=>ids.filter(i=>(members[i].status||'사무실')===s).length;
+    const iss=visits.filter(v=>v.tags?.length&&v.date>=ymd(new Date(Date.now()-6048e5))).sort((a,b)=>b.inAt-a.inAt).slice(0,30);
+    h+=`<div class="kpi card"><div><span class="mute">외근·출장 중</span><b style="color:var(--hot)">${cnt('외근')+cnt('출장')}</b></div><div><span class="mute">사무실</span><b>${cnt('사무실')}</b></div><div><span class="mute">오늘 휴무</span><b>${offOn(today()).length}</b></div><div><span class="mute">오늘 방문</span><b>${td.length}</b></div><div><span class="mute">이슈(7일)</span><b style="color:var(--hot)">${iss.length}</b></div></div>
+    ${(()=>{const out=ids.filter(i=>['외근','출장'].includes(members[i].status)).map(i=>({i,w:whereNow(i)})).sort((a,b)=>(b.w.stale-a.w.stale)||(a.w.since||0)-(b.w.since||0));
+      return `<div class="card"><h2>지금 어디에 있나</h2><p class="mute">직원이 누른 도착·떠남 기록 기준입니다. 체류 3시간 이상 또는 이동 중 2시간 이상 기록이 없으면 '확인 필요'로 표시합니다.</p>${out.length?`<div class="scroll"><table class="stack"><thead><tr><th>직원</th><th>상태</th><th>현재 위치</th><th>언제부터</th><th>확인</th></tr></thead><tbody>${out.map(({i,w})=>`<tr><td><b>${esc(nm(i))}</b> <span class="mute">${esc(members[i].dept||'')}</span></td><td>${esc(stl(w.st))}</td><td><b>${esc(w.label)}</b>${w.detail?` <span class="mute">${esc(w.detail)}</span>`:''}${w.photo?' <span class="chip">사진 인증</span>':''}</td><td class="num">${hm(w.since)} <span class="mute">(${esc(ago(w.since))})</span></td><td>${w.stale?'<span class="chip tag">확인 필요</span>':'<span class="chip">정상</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="mute">지금 외근·출장 중인 직원이 없습니다.</div>'}${miniMap(out)}</div>`})()}
+    <div class="grid">${ids.length?ids.map(i=>{const m=members[i],vs=td.filter(v=>v.uid===i).sort((a,b)=>a.inAt-b.inAt),last=vs[vs.length-1];return `<div class="card"><h3><span class="stat" style="background:${ST[m.status]||'#999'}"></span>${esc(nm(i))} <span class="mute">${esc(m.dept||'')}</span></h3><div>${offOn(today(),i).length?`<span class="chip" style="border-color:#b45309;color:#b45309">오늘 ${esc(offOn(today(),i)[0].type)}</span> `:''}<b>${esc(stl(m.status||'사무실'))}</b>${last&&!last.outAt?' · '+esc(last.placeName)+' 체류중':''}</div><div class="mute num">오늘 ${vs.length}곳 · ${dayKmFor(vs).toFixed(1)}km · 상태 변경 ${hm(m.statusAt)}</div>${vs.length?`<div style="margin-top:6px">${vs.map(v=>`<span class="chip">${esc(v.placeName)}</span>`).join('')}</div>`:''}</div>`}).join(''):'<div class="card empty">아직 등록된 직원이 없습니다. 직원이 현장 화면을 한 번 열면 여기에 나타납니다.</div>'}</div>
+    <div class="card"><h2>긴급 이슈 피드 (최근 7일)</h2>${iss.length?iss.map(v=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">${(v.tags||[]).map(t=>`<span class="chip tag">${esc(t)}</span>`).join('')} <b>${esc(v.placeName)}</b> <span class="mute num">${esc(v.date)} ${hm(v.inAt)} · ${esc(nm(v.uid))}</span><div>${esc(v.memo||'')}</div></div>`).join(''):'<div class="mute">이슈 태그가 달린 방문이 없습니다.</div>'}</div>`;
+  }
+  if(atab==='hist'){
+    const rows=histRows(),ids=Object.keys(members);
+    h+=`<div class="card"><div class="row"><div><label for="ff">시작일</label><input type="date" id="ff" value="${esc(filt.from)}"></div><div><label for="ft">종료일</label><input type="date" id="ft" value="${esc(filt.to)}"></div><div><label for="fw">담당자</label><select id="fw"><option value="">전체</option>${ids.map(i=>`<option value="${esc(i)}" ${filt.who===i?'selected':''}>${esc(nm(i))}</option>`).join('')}</select></div><div><label for="fk">유형</label><select id="fk"><option value="">전체</option>${KINDS.map(k=>`<option ${filt.kind===k?'selected':''}>${k}</option>`).join('')}</select></div><div><label for="fg">이슈 태그</label><select id="fg"><option value="">전체</option>${TAGS.map(k=>`<option ${filt.tag===k?'selected':''}>${k}</option>`).join('')}</select></div><div><label for="fq">거래처·품목·메모 검색</label><input id="fq" value="${esc(filt.q)}"></div></div>
+    <div class="row" style="margin-top:10px"><span class="mute" style="align-self:center">${rows.length}건</span>${downloads?'<button class="btn sm" data-a="csv">엑셀(CSV) 내려받기</button>':''}</div></div>
+    <div class="card scroll"><table class="stack"><thead><tr><th>일자</th><th>시간</th><th>담당</th><th>방문지</th><th>유형</th><th>체크</th><th>메모·태그</th><th>사진</th></tr></thead><tbody>${rows.map(v=>`<tr><td class="num">${esc(v.date)}</td><td class="num">${hm(v.inAt)}–${hm(v.outAt)}</td><td>${esc(nm(v.uid))}</td><td>${esc(v.placeName)}</td><td>${esc(v.kind)}</td><td>${esc(chk(v))}</td><td>${esc(v.memo||'')} ${(v.tags||[]).map(t=>`<span class="chip tag">${esc(t)}</span>`).join('')}</td><td>${(v.photos||[]).map(p=>`<img alt="사진" data-blob="${esc(p)}" style="width:40px;height:40px;object-fit:cover;border-radius:6px">`).join('')}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">조건에 맞는 방문 기록이 없습니다</td></tr>'}</tbody></table></div>`;
+  }
+  if(atab==='appr'){
+    const rs=[...reports].filter(r=>r.status!=='작성중').sort((a,b)=>(a.status==='제출'?0:1)-(b.status==='제출'?0:1)||b.date.localeCompare(a.date));
+    h+=rs.length?rs.map(r=>{const ex=(r.expenses||[]).reduce((s,e)=>s+(+e.amt||0),0);return `<div class="card"><h3>${esc(nm(r.uid))} · <span class="num">${esc(r.date)}</span> <span class="chip ${r.status==='제출'?'tag':''}">${esc(r.status)}</span></h3>
+    <div class="kpi"><div><span class="mute">방문</span><b>${r.visitCount||0}</b></div><div><span class="mute">이동</span><b>${(+r.km||0).toFixed(1)}km</b></div><div><span class="mute">유류비</span><b>${won(r.fuel)}</b></div><div><span class="mute">경비</span><b>${won(ex)}</b></div></div>
+    <pre style="white-space:pre-wrap;font:14px/1.5 'Noto Sans KR';margin:10px 0">${esc(r.summary||'')}</pre>
+    ${(r.expenses||[]).map(e=>`<span class="chip">${esc(e.type)} ${won(e.amt)}원${e.receipt?' · 영수증':''}</span>`).join('')}
+    <div class="photos">${(r.expenses||[]).filter(e=>e.receipt).map(e=>`<img alt="영수증" data-blob="${esc(e.receipt)}">`).join('')}</div>
+    ${isAdmin?`<label for="cm_${esc(r.id)}">검토 의견</label><input id="cm_${esc(r.id)}" value="${esc(r.comment||'')}"><div class="row" style="margin-top:8px"><button class="btn pri sm" data-ap="${esc(r.id)}" data-s="승인">승인</button><button class="btn sm" data-ap="${esc(r.id)}" data-s="반려">반려</button></div>`:''}</div>`}).join(''):'<div class="card empty">제출된 일일 보고가 없습니다.</div>';
+  }
+  if(atab==='staff'){const td=today(),teams=[...new Set(staff.map(x=>x.team))];
+    const st=x=>{const u=uidOfSid(x.id),off=offSid(td,x.id)[0];if(off)return ['휴무',off.type];if(u){const w=whereNow(u);return [stl(members[u].status||'사무실'),w.label!==w.st?w.label:'']}return ['','']};
+    const cntS=k=>staff.filter(x=>st(x)[0]===k).length;
+    h+=`<div class="card"><h2>인원현황 <span class="num">${staff.length}</span>명</h2><p class="mute">2026-11-17 기준 임직원현황 (육아휴직자·퇴사예정자 제외). 급여·생년월일은 넣지 않았습니다.</p>
+    <div class="kpi" style="margin-top:8px"><div><span class="mute">오늘 휴무</span><b>${cntS('휴무')}</b></div><div><span class="mute">외근·출장</span><b style="color:var(--hot)">${cntS('외근·출장')}</b></div><div><span class="mute">앱 연결</span><b>${staff.filter(x=>uidOfSid(x.id)).length}</b></div></div>
+    <div style="margin-top:12px">${teams.map(t=>`<span class="chip">${esc(t)} <b class="num">${staff.filter(x=>x.team===t).length}</b></span>`).join('')}</div></div>
+    <div class="card scroll"><table class="stack"><thead><tr><th>소속</th><th>성명</th><th>직급·직책</th><th>입사일</th><th class="r">근속</th><th>오늘</th></tr></thead><tbody>${staff.map(x=>{const [a,b]=st(x),y=x.joined?((Date.now()-new Date(x.joined))/315576e5):null;return `<tr><td>${esc(x.team)}</td><td><b>${esc(x.name)}</b></td><td>${esc([x.rank,x.title].filter(Boolean).join(' · '))}</td><td class="num">${esc(x.joined)}</td><td class="r num">${y!=null?(y<1?Math.round(y*12)+'개월':y.toFixed(1)+'년'):''}</td><td>${a?`<span class="chip ${a==='외근·출장'?'tag':''}" ${a==='휴무'?'style="border-color:#b45309;color:#b45309"':''}>${esc(a)}${b?' · '+esc(b):''}</span>`:'<span class="mute">-</span>'}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">인원현황이 없습니다</td></tr>'}</tbody></table></div>`;}
+  if(atab==='off')h+=offView(true);
+  if(atab==='place'){
+    const pl=places.filter(p=>!pfk||p.kind===pfk);h+=`<div class="card"><h2>거점 ${places.length}곳</h2><div style="margin-bottom:8px">${['',...KINDS].map(k=>`<button class="btn chip pick ${pfk===k?'on':''}" data-pfk="${esc(k)}">${k||'전체'}</button>`).join('')}</div>${pl.length?`<div class="scroll"><table class="stack"><thead><tr><th>거점명</th><th>유형</th><th>주소</th><th>위도·경도</th><th>주요 품목</th>${isAdmin?'<th class="r">결재(청구) 내역</th>':''}<th></th></tr></thead><tbody>${pl.map(p=>`<tr><td><b>${esc(p.name)}</b>${settings.home===p.id?' <span class="chip">본사 출발지</span>':''}</td><td>${esc(p.kind)}</td><td>${esc(p.addr||'')}</td><td class="num">${p.lat!=null?esc((+p.lat).toFixed(4)+', '+(+p.lng).toFixed(4)):'-'}</td><td>${esc(p.items||'')}${p.brands?` <span class="mute">(${esc(p.brands)})</span>`:''}</td>${isAdmin?`<td class="r num">${vpay[p.id]?esc(vpay[p.id].label)+' '+won(vpay[p.id].amount)+'원':''}</td>`:''}<td>${isAdmin?`<button class="btn sm" data-ep="${esc(p.id)}">수정</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">등록된 거점이 없습니다.</div>'}
+    ${isAdmin?'<button class="btn pri" data-ep="" style="margin-top:10px">거점 추가</button>':''}</div>
+    <div class="card"><h2>경비 기준</h2><div class="row"><div><label for="sfr">유류비 (원/km)</label><input id="sfr" type="number" value="${esc(settings.fuelRate)}" ${isAdmin?'':'disabled'}></div><div><label for="srf">도로 보정 계수 (직선거리 ×)</label><input id="srf" type="number" step="0.1" value="${esc(settings.roadFactor)}" ${isAdmin?'':'disabled'}></div><div><label for="shm">출발·복귀 거점</label><select id="shm" ${isAdmin?'':'disabled'}><option value="">없음</option>${places.map(p=>`<option value="${esc(p.id)}" ${settings.home===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div></div>${isAdmin?'<button class="btn" data-a="saveSet" style="margin-top:10px">기준 저장</button>':''}</div>
+    ${isAdmin?'<div class="card"><h2>데이터 내보내기</h2><p class="mute" style="margin-top:0">거점·결재업체·인원현황·경비기준을 파일 하나로 받습니다. 독립 실행 프로그램으로 옮기거나 백업할 때 쓰세요.</p><button class="btn" data-a="exportAll">새 프로그램용 데이터 내보내기</button></div>':''}`;
+  }
+  $('#admin').innerHTML=h;
+}
+function whereNow(i){const m=members[i]||{},vs=visits.filter(v=>v.uid===i&&v.date===today()).sort((a,b)=>a.inAt-b.inAt),last=vs[vs.length-1],now=Date.now();
+  const st=m.status||'사무실';if(st==='사무실'||st==='퇴근')return {st,label:st==='사무실'?'사무실':'퇴근',since:m.statusAt,stale:false,last};
+  if(last&&!last.outAt)return {st,label:last.placeName,detail:'체류 중',since:last.inAt,stale:now-last.inAt>3*36e5,last,photo:!!last.arrivePhoto};
+  const t=last?.outAt||m.statusAt;return {st,label:'이동 중',detail:last?last.placeName+' 떠남':'외근 시작',since:t,stale:now-(t||now)>2*36e5,last}}
+const ago=t=>{if(!t)return '';const m=Math.round((Date.now()-t)/6e4);return m<60?m+'분 전':Math.floor(m/60)+'시간 '+(m%60)+'분 전'};
+function miniMap(list){const pts=list.map(x=>({...x,p:x.w.last&&!x.w.last.outAt?placeOf(x.w.last.placeId):null})).filter(x=>x.p&&x.p.lat!=null);
+  const all=places.filter(p=>p.lat!=null);if(all.length<2)return `<p class="mute">거점에 위도·경도를 넣으면 이 자리에 직원 위치 지도가 그려집니다 (관리자 &gt; 거점 관리).</p>`;
+  const la=all.map(p=>+p.lat),lo=all.map(p=>+p.lng),x0=Math.min(...lo),x1=Math.max(...lo),y0=Math.min(...la),y1=Math.max(...la),W=640,H=300,pd=30;
+  const X=v=>pd+(x1===x0?.5:(v-x0)/(x1-x0))*(W-2*pd),Y=v=>H-pd-(y1===y0?.5:(v-y0)/(y1-y0))*(H-2*pd);
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:var(--bg);border-radius:12px" role="img" aria-label="직원 위치 지도">${all.map(p=>`<circle cx="${X(+p.lng).toFixed(1)}" cy="${Y(+p.lat).toFixed(1)}" r="4" fill="var(--mute)" opacity=".5"><title>${esc(p.name)}</title></circle>`).join('')}
+  ${pts.map(x=>`<g><circle cx="${X(+x.p.lng).toFixed(1)}" cy="${Y(+x.p.lat).toFixed(1)}" r="9" fill="var(--hot)" stroke="#fff" stroke-width="2"/><text x="${(X(+x.p.lng)+(X(+x.p.lng)>W/2?-12:12)).toFixed(1)}" y="${(Y(+x.p.lat)+4).toFixed(1)}" text-anchor="${X(+x.p.lng)>W/2?'end':'start'}" font-size="13" font-weight="700" fill="var(--ink)">${esc(nm(x.i))} · ${esc(x.p.name)}</text></g>`).join('')}</svg>`}
+function dayKmFor(vs){const save=uid;return (()=>{let s=0,h=placeOf(settings.home),prev=h;for(const v of vs){const p=placeOf(v.placeId);if(p){s+=km(prev,p);prev=p}}if(h&&prev&&prev!==h)s+=km(prev,h);return s*(settings.roadFactor||1.3)})()}
+function chk(v){const c=v.check||{},t=[];for(const k in c)if(c[k])t.push(c[k]);if(v.todo?.what)t.push('TODO '+v.todo.what+(v.todo.who?'/'+v.todo.who:'')+(v.todo.due?'~'+v.todo.due:''));return t.join(' · ')}
+function histRows(){const q=filt.q.trim().toLowerCase();return visits.filter(v=>v.date>=filt.from&&v.date<=filt.to&&(!filt.who||v.uid===filt.who)&&(!filt.kind||v.kind===filt.kind)&&(!filt.tag||(v.tags||[]).includes(filt.tag))&&(!q||(v.placeName+' '+(v.memo||'')+' '+chk(v)).toLowerCase().includes(q))).sort((a,b)=>b.inAt-a.inAt)}
+
+let pend=false,pfk='';
+function render(){const a=document.activeElement;if(a&&a.closest&&a.closest('main')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='file'&&a.type!=='date'){pend=true;return}pend=false;$('#loading').hidden=true;$('#field').hidden=mode!=='field';$('#admin').hidden=mode!=='admin';if(mode==='field'){$('#admin').innerHTML='';renderField()}else{$('#field').innerHTML='';renderAdmin()}}
+
+/* ---------- 대화상자 ---------- */
+function openDlg(html){$('#dlgBody').innerHTML=html;$('#dlg').classList.add('on')}
+function closeDlg(){$('#dlg').classList.remove('on')}
+$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
+function pickPlace(){
+  const byK=KINDS.map(k=>[k,places.filter(p=>p.kind===k)]);
+  openDlg(`<h2>어디에 도착했나요?</h2><input id="psearch" placeholder="방문지 검색 (예: 명동, TJX)" style="margin-bottom:6px">${places.length?byK.map(([k,ps])=>ps.length?`<h3 style="margin-top:12px">${k}</h3><div class="row">${ps.map(p=>`<button class="btn" data-arr="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`:'').join(''):'<div class="mute">등록된 거점이 없습니다. 아래에 직접 입력하세요.</div>'}
+  <h3 style="margin-top:16px">목록에 없는 곳</h3><div class="row"><input id="adhoc" placeholder="방문지 이름"><select id="adk">${KINDS.map(k=>`<option>${k}</option>`).join('')}</select></div><div class="row" style="margin-top:8px"><button class="btn pri" data-arr="__adhoc">도착 기록</button><button class="btn" data-a="close">닫기</button></div>`);
+}
+function placeForm(p){p=p||{kind:'매장'};
+  openDlg(`<h2>${p.id?'거점 수정':'거점 추가'}</h2><label for="pn">거점명</label><input id="pn" value="${esc(p.name||'')}"><label for="pk">유형</label><select id="pk">${KINDS.map(k=>`<option ${p.kind===k?'selected':''}>${k}</option>`).join('')}</select><label for="pa">주소</label><input id="pa" value="${esc(p.addr||'')}"><div class="row"><div><label for="plat">위도</label><input id="plat" type="number" step="any" value="${esc(p.lat??'')}"></div><div><label for="plng">경도</label><input id="plng" type="number" step="any" value="${esc(p.lng??'')}"></div></div><p class="mute">위도·경도는 네이버·구글 지도에서 장소를 길게 눌러 복사할 수 있습니다. 이동거리 계산에 쓰입니다.</p><label for="pe">ERP 거래처 코드</label><input id="pe" value="${esc(p.erp||'')}">
+  <div class="row" style="margin-top:12px"><button class="btn pri" data-sp="${esc(p.id||'')}">저장</button>${p.id?`<button class="btn" data-dp="${esc(p.id)}">삭제</button>`:''}<button class="btn" data-a="close">닫기</button></div>`);
+}
+
+/* ---------- 이벤트 ---------- */
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.ft){ftab=d.ft;draft=null;render();return}
+  if(d.at){atab=d.at;render();return}
+  if(d.a==='close'){closeDlg();return}
+  if(d.lv){lview=d.lv;render();return}
+  if(d.cd){lsel=lsel===d.cd?'':d.cd;render();return}
+  if(!db){toast('데이터에 연결되지 않았습니다');return}
+  const list=myVisits(),open=list.find(v=>!v.outAt);
+  if(d.a==='go'){curSt='외근';await setMe({status:'외근'});pickPlace();return}
+  if(d.a==='trip'){curSt='외근';await setMe({status:'외근'});pickPlace();return}
+  if(d.a==='arrive'){pickPlace();return}
+  if(d.a==='leave'&&open){b.disabled=true;ftab='rec';draft=null;try{await db.doc('visits/'+open.id).update({outAt:Date.now()});await setMe({here:''});toast('떠남 기록. 현장 기록을 남겨주세요')}catch(er){fail(er)}render();return}
+  if(d.a==='back'){b.disabled=true;try{if(open)await db.doc('visits/'+open.id).update({outAt:Date.now()});curSt='';await setMe({status:'사무실',here:''});toast('사무실 복귀')}catch(er){fail(er)}return}
+  if(d.arr){let p=placeOf(d.arr);if(d.arr==='__adhoc'){const n=$('#adhoc').value.trim();if(!n){toast('방문지 이름을 입력하세요');return}p={id:'',name:n,kind:$('#adk').value}}
+    b.disabled=true;try{if(open)await db.doc('visits/'+open.id).update({outAt:Date.now()});const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      await db.doc('visits/'+id).set({uid,date:today(),st:'외근',placeId:p.id||'',placeName:p.name,kind:p.kind,inAt:Date.now(),outAt:null,check:{},tags:[],photos:[],memo:'',todo:{}});
+      if(me().status==='사무실'||!members[uid])await setMe({status:'외근',here:p.name});else await setMe({here:p.name});closeDlg();ftab='home';toast(p.name+' 도착');render()}catch(er){fail(er);b.disabled=false}return}
+  if(d.edit){ftab='rec';draft=null;const v=visits.find(x=>x.id===d.edit);if(v){draft={...v,check:{...(v.check||{})},tags:[...(v.tags||[])],photos:[...(v.photos||[])],todo:{...(v.todo||{})}}}render();return}
+  if(d.pk&&draft){draft.check[d.pk]=draft.check[d.pk]===d.v?'':d.v;keepDraft();renderField();return}
+  if(d.tg&&draft){const i=draft.tags.indexOf(d.tg);i<0?draft.tags.push(d.tg):draft.tags.splice(i,1);keepDraft();renderField();return}
+  if(d.a==='saveRec'&&draft){keepDraft();b.disabled=true;try{await db.doc('visits/'+draft.id).update({memo:draft.memo||'',check:draft.check,tags:draft.tags,photos:draft.photos,todo:draft.todo});toast('저장했습니다');draft=null;ftab='home';render()}catch(er){fail(er);b.disabled=false}return}
+  if(d.a==='addx'){const amt=+$('#xa').value;if(!(amt>0)){toast('금액을 입력하세요');return}b.disabled=true;let receipt='';const f=$('#xr')?.files?.[0];
+    if(f&&assets){try{receipt=(await assets.upload(f)).id}catch(er){toast('영수증 업로드 실패, 금액만 저장합니다')}}
+    const rep=reports.find(r=>r.id===uid+'_'+today());await repSave({expenses:[...(rep?.expenses||[]),{type:$('#xt').value,amt,receipt}]});toast('경비 추가');return}
+  if(d.delx!=null){const rep=reports.find(r=>r.id===uid+'_'+today());if(rep){const ex=[...rep.expenses];ex.splice(+d.delx,1);await repSave({expenses:ex})}return}
+  if(d.a==='submit'){const l=myVisits(),k=dayKm(l);b.disabled=true;await repSave({summary:$('#sumtxt').value,visitCount:l.length,km:+k.toFixed(1),fuel:Math.round(k*(settings.fuelRate||0)),status:'제출',submittedAt:Date.now()});toast('일일 보고를 제출했습니다');return}
+  if(d.ap){const r=reports.find(x=>x.id===d.ap);if(!r)return;b.disabled=true;try{await db.doc('reports/'+r.id).update({status:d.s,comment:$('#cm_'+CSS.escape(r.id))?.value||'',reviewedAt:Date.now(),reviewer:uid});toast(d.s+' 처리')}catch(er){fail(er)}return}
+  if(d.lm!=null){if(d.lm==='0')lmon=today().slice(0,7);else{const [y,m]=lmon.split('-').map(Number),x=new Date(y,m-1+(+d.lm),1);lmon=x.getFullYear()+'-'+pad(x.getMonth()+1)}render();return}
+  if(d.a==='addOff'){const f=$('#lf').value,t=$('#lt').value;if(!f||!t||t<f){toast('날짜를 확인하세요');return}const wv=$('#lw')?.value;let lu=uid,ls=members[uid]?.sid||'';if(wv){if(wv.startsWith('u:')){lu=wv.slice(2);ls=members[lu]?.sid||''}else{ls=wv;lu=uidOfSid(wv)||''}}
+    if(leaves.some(l=>(ls?(l.sid===ls||(lu&&l.uid===lu&&!l.sid)):l.uid===lu)&&l.from<=t&&l.to>=f)){toast('이미 겹치는 휴무가 있습니다');return}b.disabled=true;
+    try{await db.collection('leaves').doc(Date.now().toString(36)+Math.random().toString(36).slice(2,5)).set({uid:lu,sid:ls,from:f,to:t,type:$('#ly').value,note:$('#ln').value.trim(),by:uid,createdAt:Date.now()});lmon=f.slice(0,7);toast('휴무 등록')}catch(er){fail(er)}b.disabled=false;render();return}
+  if(d.dl){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='한 번 더';return}try{await db.doc('leaves/'+d.dl).delete();toast('휴무 취소')}catch(er){fail(er)}return}
+  if(d.pfk!=null){pfk=d.pfk;renderAdmin();return}
+  if(d.ep!=null){placeForm(placeOf(d.ep));return}
+  if(d.sp!=null){const n=$('#pn').value.trim();if(!n){toast('거점명을 입력하세요');return}const lat=$('#plat').value,lng=$('#plng').value;
+    const body={name:n,kind:$('#pk').value,addr:$('#pa').value.trim(),lat:lat===''?null:+lat,lng:lng===''?null:+lng,erp:$('#pe').value.trim()};const old=placeOf(d.sp);if(old){if(old.items)body.items=old.items;if(old.brands)body.brands=old.brands}
+    try{await db.doc('places/'+(d.sp||('p'+Date.now().toString(36)))).set(body);closeDlg();toast('거점 저장')}catch(er){fail(er)}return}
+  if(d.dp){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='한 번 더 누르면 삭제';return}try{await db.doc('places/'+d.dp).delete();closeDlg();toast('삭제했습니다')}catch(er){fail(er)}return}
+  if(d.a==='exportAll'){try{await downloads.save({filename:'외근출장_이전데이터_'+today()+'.json',data:JSON.stringify({v:1,exportedAt:Date.now(),places,staff,vpay,settings},null,1)});toast('파일을 받았습니다')}catch(er){toast('내려받기가 취소되었습니다')}return}
+  if(d.a==='saveSet'){try{await db.doc('settings/main').set({fuelRate:+$('#sfr').value||0,roadFactor:+$('#srf').value||1,home:$('#shm').value});toast('기준 저장')}catch(er){fail(er)}return}
+  if(d.a==='csv'&&downloads){const rows=histRows(),q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
+    const csv='﻿'+[['일자','도착','떠남','체류(분)','담당','방문지','유형','ERP코드','체크·후속','메모','이슈태그','사진수'].join(','),...rows.map(v=>[v.date,hm(v.inAt),hm(v.outAt),v.outAt?Math.round((v.outAt-v.inAt)/6e4):'',nm(v.uid),v.placeName,v.kind,placeOf(v.placeId)?.erp||'',chk(v),v.memo,(v.tags||[]).join('/'),(v.photos||[]).length].map(q).join(','))].join('\n');
+    try{await downloads.save({filename:'방문이력_'+filt.from+'_'+filt.to+'.csv',data:csv})}catch(er){toast('내려받기가 취소되었습니다')}return}
+});
+function keepDraft(){if(!draft)return;const m=$('#memo');if(m)draft.memo=m.value;document.querySelectorAll('[data-ck]').forEach(i=>draft.check[i.dataset.ck]=i.value);document.querySelectorAll('[data-td]').forEach(i=>draft.todo[i.dataset.td]=i.value)}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pend)render()},150));
+document.addEventListener('input',e=>{const t=e.target;if(draft&&(t.id==='memo'||t.dataset.ck||t.dataset.td))keepDraft()});
+document.addEventListener('change',async e=>{const t=e.target;
+  if(t.id==='msid'){const sd=sOf(t.value);await setMe({sid:t.value,...(sd?{dept:sd.team}:{})});toast('저장했습니다');return}
+  if(t.id==='dept'){await setMe({dept:t.value});toast('부서 저장');return}
+  if(t.id==='aph'&&assets){const open=myVisits().find(v=>!v.outAt);const f=t.files?.[0];if(!open||!f)return;toast('사진 올리는 중…');try{const a=await assets.upload(f);await db.doc('visits/'+open.id).update({arrivePhoto:a.id,photos:[...(open.photos||[]),a.id]});toast('도착 인증 완료')}catch(er){fail(er)}return}
+  if(t.id==='ph'&&draft&&assets){keepDraft();toast('사진 올리는 중…');for(const f of t.files){try{draft.photos.push((await assets.upload(f)).id)}catch(er){toast('사진 업로드 실패')}}renderField();return}
+  const fm={ff:'from',ft:'to',fw:'who',fk:'kind',fg:'tag'};if(fm[t.id]){filt[fm[t.id]]=t.value;renderAdmin();return}
+});
+document.addEventListener('input',e=>{if(e.target.id!=='psearch')return;const q=e.target.value.trim().toLowerCase();document.querySelectorAll('[data-arr]').forEach(b=>{if(b.dataset.arr!=='__adhoc')b.hidden=!!q&&!b.textContent.toLowerCase().includes(q)})});
+let qT;document.addEventListener('input',e=>{if(e.target.id==='fq'){filt.q=e.target.value;clearTimeout(qT);qT=setTimeout(()=>{const pos=e.target.selectionStart;renderAdmin();const n=$('#fq');if(n){n.focus();n.setSelectionRange(pos,pos)}},350)}});
+
+/* ---------- 시작 ---------- */
+(async()=>{
+  const c=window.claude;if(!c){$('#loading').textContent='연결 모듈을 불러오지 못했습니다. 새로고침해 주세요.';return}
+  [db,user,assets,downloads]=await Promise.all([c.use('db'),c.use('user'),c.use('assets'),c.use('downloads')]);
+  if(!db){$('#loading').textContent='로그인이 필요합니다. 새로고침 후 다시 로그인해 주세요.';return}
+  try{uid=await user?.id();isAdmin=!!(await user?.canEdit());const w=await user?.can?.('data.write');if(w===false)canWrite=false}catch(e){}
+  const timer=setTimeout(()=>{$('#loading').textContent='데이터 연결이 늦어지고 있습니다. 잠시 기다려 주세요.'},10000);
+  let first=0,made=false;const done=()=>{if(++first>=4){clearTimeout(timer)}render()};
+  const err=e=>{console.error(e);clearTimeout(timer);$('#loading').hidden=false;$('#loading').textContent='데이터를 불러오지 못했습니다 ('+(e?.code||'오류')+')'};
+  db.collection('places').onSnapshot(s=>{places=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name,'ko'));done()},err);
+  db.collection('members').onSnapshot(async s=>{members={};s.docs.forEach(d=>members[d.id]=d.data());await loadNames(Object.keys(members));done();
+    if(uid&&!members[uid]&&canWrite&&!made){made=true;setMe({status:'사무실'})}},err);
+  const since=ymd(new Date(Date.now()-90*864e5));
+  db.collection('visits').where('date','>=',since).onSnapshot(async s=>{visits=s.docs.map(d=>({id:d.id,...d.data()}));await loadNames([...new Set(visits.map(v=>v.uid))]);if(draft)keepDraft();done()},err);
+  db.collection('reports').where('date','>=',since).onSnapshot(async s=>{reports=s.docs.map(d=>({id:d.id,...d.data()}));await loadNames([...new Set(reports.map(r=>r.uid))]);done()},err);
+  if(isAdmin)db.collection('vendorpay').onSnapshot(s=>{vpay={};s.docs.forEach(d=>vpay[d.id]=d.data());render()},e=>console.warn(e));
+  db.collection('staff').onSnapshot(s=>{staff=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));render()},err);
+  db.collection('leaves').where('to','>=',ymd(new Date(Date.now()-60*864e5))).onSnapshot(async s=>{leaves=s.docs.map(d=>({id:d.id,...d.data()}));await loadNames([...new Set(leaves.map(l=>l.uid))]);render()},err);
+  db.doc('settings/main').onSnapshot(s=>{if(s.exists)settings={...settings,...s.data()};render()},err);
+})();
+}
+</script>
+</body>
+</html>
